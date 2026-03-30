@@ -1,0 +1,58 @@
+# Vendor Master Registry
+# Maintained by Procurement. Update risk_tier and banking details here.
+
+vendors:
+  ACME-001:
+    vendor_id: "ACME-001"
+    vendor_name: "Acme Office Supplies Co."
+    contact_email: "ap@acmeoffice.com"
+    contact_phone: "+1-555-0101"
+    risk_tier: trusted
+    relationship_since: "2020-06-01"
+    payment_method: ACH
+    bank_account: "****4321"  # Last 4 digits shown; full details in payment system
+    bank_routing: "****7890"
+    payment_terms_default: "Net 30"
+    notes: "Preferred office supplier. Volume discount agreement in place."
+
+  CLOUDHOSTING-007:
+    vendor_id: "CLOUDHOSTING-007"
+    vendor_name: "CloudHost Pro LLC"
+    contact_email: "billing@cloudhostpro.com"
+    contact_phone: "+1-555-0202"
+    risk_tier: standard
+    relationship_since: "2023-03-15"
+    payment_method: ACH
+    bank_account: "****8765"
+    bank_routing: "****3210"
+    payment_terms_default: "Net 15"
+    notes: "Infrastructure vendor. SLA agreement SLA-2024-CH007 on file."
+
+  BUILDRIGHT-023:
+    vendor_id: "BUILDRIGHT-023"
+    vendor_name: "BuildRight Construction Group"
+    contact_email: "invoicing@buildrightgroup.com"
+    contact_phone: "+1-555-0303"
+    risk_tier: high-risk
+    relationship_since: "2024-02-28"
+    payment_method: Wire
+    bank_account: "****2468"
+    bank_routing: "****1357"
+    payment_terms_default: "Net 45"
+    notes: |
+      High-risk: New vendor (< 12 months). Large-value construction contracts.
+      Flagged for enhanced due diligence per Procurement policy P-2024-07.
+      Director approval required for all invoices per contract terms.
+
+  TECHPARTS-045:
+    vendor_id: "TECHPARTS-045"
+    vendor_name: "TechParts Direct Inc."
+    contact_email: "sales@techpartsdirect.com"
+    contact_phone: "+1-555-0404"
+    risk_tier: new
+    relationship_since: "2024-11-01"
+    payment_method: Check
+    bank_account: null
+    bank_routing: null
+    payment_terms_default: "Net 30"
+    notes: "New vendor. First invoice will trigger manager approval per policy."

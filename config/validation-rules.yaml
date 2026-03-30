@@ -1,0 +1,64 @@
+# Business rules for invoice validation
+
+math_tolerances:
+  line_item_rounding: 0.01    # Per line item: allow $0.01 rounding difference
+  tax_rounding: 0.02          # Tax calculation: allow $0.02 rounding difference
+  total_rounding: 0.02        # Grand total: allow $0.02 rounding difference
+
+required_fields:
+  - invoice_number
+  - invoice_date
+  - vendor_name
+  - line_items      # Must have at least one
+  - subtotal
+  - total_amount
+
+optional_but_flagged_if_missing:
+  - po_number       # Flag as warning if absent (may be a non-PO invoice)
+  - due_date        # Flag as warning; assume Net 30 if absent
+  - tax_rate        # Flag if absent when tax_amount > 0
+
+date_rules:
+  invoice_date_not_future: true
+  due_date_after_invoice_date: true
+  max_invoice_age_days: 180   # Invoices older than 180 days trigger a warning
+
+duplicate_detection:
+  # Consider an invoice a duplicate if same vendor + invoice_number has been seen
+  window_check_paths:
+    - workspace/
+    - output/payments/
+    - archive/
+  fields_to_match:
+    - vendor_name
+    - invoice_number
+
+tax_rules:
+  # Vendors with no tax_rate are assumed to be tax-exempt (allowed)
+  zero_tax_allowed: true
+  # If tax_rate is present, tax_amount must match the calculation
+  enforce_tax_math: true
+
+gl_coding:
+  default_expense_gl: "6000"      # Default expense GL code if none specified on line item
+  default_tax_gl: "2100"          # GL code for tax payable
+  require_gl_on_payment: true     # Payment generator must assign GL codes
+
+payment_terms:
+  default_if_absent: "Net 30"
+  recognized_terms:
+    - "Net 15"
+    - "Net 30"
+    - "Net 45"
+    - "Net 60"
+    - "Due on receipt"
+    - "2/10 Net 30"    # 2% discount if paid within 10 days
+
+policy_rules:
+  # Line items with descriptions matching these patterns trigger a manual review flag
+  flagged_description_patterns:
+    - "cash advance"
+    - "personal"
+    - "gift"
+  # Maximum allowed single line item amount (without director approval)
+  max_single_line_item: 50000

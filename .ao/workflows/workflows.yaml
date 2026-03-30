@@ -1,0 +1,112 @@
+default_workflow_ref: process-invoice
+
+workflows:
+  - id: process-invoice
+    name: "Process Invoice"
+    description: "Full invoice processing pipeline: ingest → extract → match PO → validate → route → approve → pay → reconcile → finalize"
+    phases:
+      - ingest-invoice
+      - extract-data
+      - match-purchase-order:
+          on_verdict:
+            matched:
+              target: validate-invoice
+            partial:
+              target: validate-invoice
+            unmatched:
+              target: manual-po-review
+      - manual-po-review:
+          on_verdict:
+            approved:
+              target: validate-invoice
+            rejected:
+              target: reject-invoice
+      - validate-invoice:
+          on_verdict:
+            valid:
+              target: route-approval
+            needs-correction:
+              target: extract-data
+            invalid:
+              target: reject-invoice
+          max_rework_attempts: 2
+      - reject-invoice
+      - route-approval:
+          on_verdict:
+            auto-approve:
+              target: generate-payment
+            manager-approve:
+              target: manager-gate
+            director-approve:
+              target: director-gate
+      - manager-gate:
+          on_verdict:
+            approved:
+              target: generate-payment
+            rejected:
+              target: reject-invoice
+      - director-gate:
+          on_verdict:
+            approved:
+              target: generate-payment
+            rejected:
+              target: reject-invoice
+      - generate-payment
+      - reconcile
+      - finalize
+    post_success:
+      notify:
+        message: "Invoice {{subject_title}} has been fully processed and reconciled."
+
+  - id: reprocess-invoice
+    name: "Reprocess Invoice"
+    description: "Re-run extraction and onward for an invoice already ingested — use when corrections have been applied to the source document"
+    phases:
+      - extract-data
+      - match-purchase-order:
+          on_verdict:
+            matched:
+              target: validate-invoice
+            partial:
+              target: validate-invoice
+            unmatched:
+              target: manual-po-review
+      - manual-po-review:
+          on_verdict:
+            approved:
+              target: validate-invoice
+            rejected:
+              target: reject-invoice
+      - validate-invoice:
+          on_verdict:
+            valid:
+              target: route-approval
+            needs-correction:
+              target: extract-data
+            invalid:
+              target: reject-invoice
+          max_rework_attempts: 2
+      - reject-invoice
+      - route-approval:
+          on_verdict:
+            auto-approve:
+              target: generate-payment
+            manager-approve:
+              target: manager-gate
+            director-approve:
+              target: director-gate
+      - manager-gate:
+          on_verdict:
+            approved:
+              target: generate-payment
+            rejected:
+              target: reject-invoice
+      - director-gate:
+          on_verdict:
+            approved:
+              target: generate-payment
+            rejected:
+              target: reject-invoice
+      - generate-payment
+      - reconcile
+      - finalize

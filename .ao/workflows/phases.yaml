@@ -1,0 +1,233 @@
+phases:
+  ingest-invoice:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/ingest-invoice.sh {{subject_title}}"]
+      cwd_mode: project_root
+      timeout_secs: 30
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  extract-data:
+    mode: agent
+    agent: data-extractor
+    directive: |
+      Extract all structured data from the invoice document.
+
+      The invoice to process is identified by the task title: {{subject_title}}
+      Look for the invoice file in input/ — it will be a .md file matching the subject.
+
+      If this is a rework (second extraction attempt), the directive from the validator will
+      include correction_requests. Apply those corrections as notes — do NOT modify the
+      invoice file itself. Record what was flagged in the extraction_notes field.
+
+      Write the extracted JSON to workspace/{{subject_title}}-extracted.json
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  match-purchase-order:
+    mode: agent
+    agent: po-matcher
+    directive: |
+      Match invoice {{subject_title}} against the purchase order database.
+
+      Read workspace/{{subject_title}}-extracted.json and compare against all POs in
+      data/purchase-orders/. Also check data/vendors/vendor-registry.yaml for vendor
+      details and risk tier.
+
+      Write your match results to workspace/{{subject_title}}-po-match.json and issue
+      a verdict:
+      - "matched" — clean match, all line items covered
+      - "partial" — PO found but discrepancies exist (write details in discrepancies array)
+      - "unmatched" — no PO found or blocking discrepancies
+
+      Your response MUST end with a decision JSON object.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [matched, partial, unmatched]
+
+  manual-po-review:
+    mode: manual
+    directive: |
+      This invoice could not be automatically matched to a purchase order.
+
+      Review workspace/{{subject_title}}-po-match.json for details.
+      Review workspace/{{subject_title}}-extracted.json for invoice details.
+      Review data/purchase-orders/ to see if there is a matching PO.
+
+      Actions available:
+      - APPROVE: If this is a valid non-PO invoice (e.g., utilities, recurring service),
+        approve it to proceed to validation. Add a note explaining the non-PO approval.
+      - REJECT: If this invoice cannot be verified, reject it with a reason.
+
+      To approve, write your decision to workspace/{{subject_title}}-po-review.json:
+        { "decision": "approved", "po_reference": null, "reviewer_note": "..." }
+      Then mark this phase complete with verdict "approved".
+
+      To reject, write:
+        { "decision": "rejected", "reason": "..." }
+      Then mark this phase complete with verdict "rejected".
+
+  validate-invoice:
+    mode: agent
+    agent: validator
+    directive: |
+      Validate invoice {{subject_title}} against all business rules.
+
+      Read:
+      - workspace/{{subject_title}}-extracted.json
+      - workspace/{{subject_title}}-po-match.json
+      - config/validation-rules.yaml
+
+      Run all checks: math, tax, totals, required fields, date sanity, duplicate detection,
+      and policy rules.
+
+      Write results to workspace/{{subject_title}}-validation.json and issue a verdict:
+      - "valid" — all checks pass, proceed to approval routing
+      - "needs-correction" — minor fixable issues, include correction_requests
+      - "invalid" — blocking failures, must be rejected
+
+      Your response MUST end with a decision JSON object.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [valid, invalid, needs-correction]
+
+  reject-invoice:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/reject-invoice.sh {{subject_title}}"]
+      cwd_mode: project_root
+      timeout_secs: 30
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  route-approval:
+    mode: agent
+    agent: approval-router
+    directive: |
+      Determine the approval path for invoice {{subject_title}}.
+
+      Read:
+      - workspace/{{subject_title}}-extracted.json (get total_amount, vendor info)
+      - workspace/{{subject_title}}-validation.json (get approved_amount)
+      - data/vendors/vendor-registry.yaml (get vendor risk_tier)
+      - config/approval-thresholds.yaml (get dollar thresholds)
+
+      Apply the approval tier rules and write your routing decision to
+      workspace/{{subject_title}}-routing.json.
+
+      Issue a verdict:
+      - "auto-approve" — under $1,000 from a trusted vendor
+      - "manager-approve" — $1,000–$25,000 or standard/new vendor
+      - "director-approve" — over $25,000 or high-risk vendor
+
+      Your response MUST end with a decision JSON object.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [auto-approve, manager-approve, director-approve]
+
+  manager-gate:
+    mode: manual
+    directive: |
+      Manager approval required for invoice {{subject_title}}.
+
+      Review the following files:
+      - workspace/{{subject_title}}-extracted.json (invoice details)
+      - workspace/{{subject_title}}-po-match.json (PO match results)
+      - workspace/{{subject_title}}-validation.json (validation results)
+      - workspace/{{subject_title}}-routing.json (routing decision and approver notes)
+
+      This invoice requires manager-level approval due to the amount or vendor tier.
+
+      Decision:
+      - APPROVE: Invoice is legitimate and should be paid. Mark verdict "approved".
+      - REJECT: Invoice should not be paid. Mark verdict "rejected" with a reason.
+        Write rejection reason to workspace/{{subject_title}}-rejection.json before marking rejected.
+
+  director-gate:
+    mode: manual
+    directive: |
+      Director approval required for invoice {{subject_title}}.
+
+      Review the following files:
+      - workspace/{{subject_title}}-extracted.json (invoice details and line items)
+      - workspace/{{subject_title}}-po-match.json (PO match results)
+      - workspace/{{subject_title}}-validation.json (validation results)
+      - workspace/{{subject_title}}-routing.json (routing decision and approver notes)
+
+      This invoice requires director-level approval due to its high value (>$25,000)
+      or high-risk vendor classification.
+
+      Decision:
+      - APPROVE: Invoice is legitimate and should be paid. Mark verdict "approved".
+      - REJECT: Invoice should not be paid. Mark verdict "rejected" with a reason.
+        Write rejection reason to workspace/{{subject_title}}-rejection.json before marking rejected.
+
+  generate-payment:
+    mode: agent
+    agent: payment-generator
+    directive: |
+      Generate a payment instruction for approved invoice {{subject_title}}.
+
+      Read all workspace files for this invoice and the vendor registry.
+      Use templates/payment-instruction.md as your output template.
+
+      Create:
+      - output/payments/{{subject_title}}-payment.json (structured payment data)
+      - output/payments/{{subject_title}}-payment.md (human-readable payment instruction)
+
+      Ensure the payment_date respects the invoice due_date if present.
+      Assign GL codes from line items or use the default from validation-rules.yaml.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  reconcile:
+    mode: agent
+    agent: reconciler
+    directive: |
+      Perform final reconciliation for invoice {{subject_title}}.
+
+      Cross-check ALL of the following artifacts:
+      - workspace/{{subject_title}}-extracted.json
+      - workspace/{{subject_title}}-po-match.json
+      - workspace/{{subject_title}}-validation.json
+      - workspace/{{subject_title}}-routing.json
+      - output/payments/{{subject_title}}-payment.json
+
+      Verify every amount, every vendor reference, every GL code.
+      Use sequential-thinking to work through each check step by step.
+
+      Write:
+      - output/reports/{{subject_title}}-reconciliation.json
+      - output/reports/{{subject_title}}-reconciliation.md
+
+      Be thorough — this is the final audit gate. Any discrepancy must be documented.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  finalize:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/finalize.sh {{subject_title}}"]
+      cwd_mode: project_root
+      timeout_secs: 60
+    capabilities:
+      mutates_state: true
+      writes_files: true

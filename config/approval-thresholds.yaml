@@ -1,0 +1,40 @@
+# Approval thresholds for invoice routing
+# Rules are evaluated top-to-bottom; first match wins
+
+approval_tiers:
+  director_approve:
+    description: "Director approval required"
+    conditions:
+      - amount_greater_than: 25000
+      - vendor_risk_tier: high-risk
+    logic: OR  # Either condition triggers director approval
+
+  manager_approve:
+    description: "Manager approval required"
+    conditions:
+      - amount_between:
+          min: 1000
+          max: 25000
+      - vendor_risk_tier:
+          - standard
+          - new
+    logic: OR  # Either condition triggers manager approval
+
+  auto_approve:
+    description: "Auto-approval — no human gate needed"
+    conditions:
+      - amount_less_than: 1000
+      - vendor_risk_tier: trusted
+    logic: AND  # Both conditions must be true for auto-approval
+
+# Additional controls
+controls:
+  # First-time vendors always require manager approval regardless of amount
+  first_invoice_from_new_vendor: manager-approve
+
+  # Invoices with po-match status "unmatched" that were manually approved
+  # always require manager approval minimum
+  non_po_invoice_minimum: manager-approve
+
+  # Maximum auto-approvable amount (hard cap regardless of vendor tier)
+  auto_approve_hard_cap: 999.99

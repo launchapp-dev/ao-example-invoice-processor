@@ -1,0 +1,51 @@
+# Purchase Order PO-2024-003
+po_number: "PO-2024-003"
+po_date: "2024-03-01"
+vendor_id: "BUILDRIGHT-023"
+vendor_name: "BuildRight Construction Group"
+bill_to: "Horizon Tech Solutions"
+status: open
+total_ordered: 52000.00
+currency: USD
+payment_terms: "Net 45"
+
+line_items:
+  - line: 1
+    description: "Phase 1 — Site Preparation and Foundation Work"
+    quantity: 1
+    unit_price: 18500.00
+    total: 18500.00
+    gl_code: "1500"
+
+  - line: 2
+    description: "Steel Framing Materials — Commercial Grade"
+    quantity: 1
+    unit_price: 12000.00
+    total: 12000.00
+    gl_code: "1500"
+
+  - line: 3
+    description: "Concrete — 80 cubic yards"
+    quantity: 80
+    unit_price: 145.00
+    total: 11600.00
+    gl_code: "1500"
+
+  - line: 4
+    description: "Labor — Excavation Crew (160 hours)"
+    quantity: 160
+    unit_price: 55.00
+    total: 8800.00
+    gl_code: "1510"
+
+  - line: 5
+    description: "Permit Filing and Inspection Fees"
+    quantity: 1
+    unit_price: 1100.00
+    total: 1100.00
+    gl_code: "1520"
+
+approved_by: "facilities@horizontech.com"
+notes: "Server room expansion project — Phase 1 of 3. Milestone payment upon foundation completion."
+contract_reference: "CONTRACT-2024-BR023"
+retention_pct: 10    # 10% retention held until project completion

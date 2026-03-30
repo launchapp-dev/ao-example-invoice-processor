@@ -1,0 +1,36 @@
+# Vendor risk tier definitions
+# Tiers are assigned in data/vendors/vendor-registry.yaml per vendor
+
+tiers:
+  trusted:
+    description: "Long-standing vendors with clean payment history"
+    criteria:
+      - relationship_years: ">=3"
+      - no_disputes_in_last: "24 months"
+      - payment_history: "on-time"
+    auto_approve_eligible: true
+    notes: "Eligible for auto-approval on invoices under the auto_approve_hard_cap"
+
+  standard:
+    description: "Established vendors with acceptable track record"
+    criteria:
+      - relationship_years: ">=1"
+      - no_active_disputes: true
+    auto_approve_eligible: false
+    notes: "Requires minimum manager approval regardless of amount"
+
+  new:
+    description: "Vendors with fewer than 12 months of relationship history"
+    criteria:
+      - relationship_years: "<1"
+    auto_approve_eligible: false
+    notes: "Always requires manager approval for first 12 months; then re-evaluated"
+
+  high-risk:
+    description: "Vendors with disputes, compliance issues, or flagged by procurement"
+    criteria:
+      - active_dispute: true
+      - compliance_flag: true
+      - manual_flag: true
+    auto_approve_eligible: false
+    notes: "Always requires director approval regardless of invoice amount"

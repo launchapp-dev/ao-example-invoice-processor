@@ -1,0 +1,70 @@
+# Purchase Order PO-2024-001
+po_number: "PO-2024-001"
+po_date: "2024-01-15"
+vendor_id: "ACME-001"
+vendor_name: "Acme Office Supplies Co."
+bill_to: "Horizon Tech Solutions"
+status: open
+total_ordered: 847.50
+currency: USD
+payment_terms: "Net 30"
+
+line_items:
+  - line: 1
+    description: "A4 Copy Paper (Case of 10 Reams)"
+    quantity: 5
+    unit_price: 42.50
+    total: 212.50
+    gl_code: "6010"
+
+  - line: 2
+    description: "Ballpoint Pens, Blue, Box of 50"
+    quantity: 3
+    unit_price: 18.00
+    total: 54.00
+    gl_code: "6010"
+
+  - line: 3
+    description: "Staplers, Heavy Duty"
+    quantity: 2
+    unit_price: 29.75
+    total: 59.50
+    gl_code: "6010"
+
+  - line: 4
+    description: "Sticky Notes, 3x3, Assorted Colors (Pack of 12)"
+    quantity: 10
+    unit_price: 12.15
+    total: 121.50
+    gl_code: "6010"
+
+  - line: 5
+    description: "Whiteboard Markers, Pack of 8"
+    quantity: 5
+    unit_price: 16.00
+    total: 80.00
+    gl_code: "6010"
+
+  - line: 6
+    description: "Filing Folders, Letter Size, Box of 100"
+    quantity: 4
+    unit_price: 24.00
+    total: 96.00
+    gl_code: "6010"
+
+  - line: 7
+    description: "USB-C Charging Cables, 6ft"
+    quantity: 6
+    unit_price: 14.00
+    total: 84.00
+    gl_code: "6020"
+
+  - line: 8
+    description: "Scissors, Stainless Steel 8-inch"
+    quantity: 5
+    unit_price: 8.00
+    total: 40.00
+    gl_code: "6010"
+
+approved_by: "procurement@horizontech.com"
+notes: "Recurring monthly office supplies order"
